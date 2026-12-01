@@ -15,22 +15,6 @@
     "test": null
   },
   {
-    "path": "docs/todo/data/validate-cached-shard-reuse.md",
-    "slug": "validate-cached-shard-reuse",
-    "title": "Validate cached shard IDs before reusing a dataset rebuild",
-    "status": "next",
-    "area": "data",
-    "due": null,
-    "updated": "2026-10-04",
-    "owner": "agent",
-    "brief": "Reproducer: an existing one-row shard retains stale-id when the requested row is intended-new-id; verify IDs before reuse",
-    "refs": [
-      "scripts/hf_dataset/build_shards.py:134",
-      "docs/todo/done/data/verify-hf-copy-cleanup.md"
-    ],
-    "test": null
-  },
-  {
     "path": "docs/todo/docs/readme-sample-grid.md",
     "slug": "readme-sample-grid",
     "title": "Sample grid in samples/ for the README",
@@ -61,6 +45,22 @@
       "https://huggingface.co/datasets/samfrench9/image-ocean2-sdxl-82k"
     ],
     "test": null
+  },
+  {
+    "path": "docs/todo/done/data/validate-cached-shard-reuse.md",
+    "slug": "validate-cached-shard-reuse",
+    "title": "Validate cached shard IDs before reusing a dataset rebuild",
+    "status": "done",
+    "area": "data",
+    "due": null,
+    "updated": "2026-12-01",
+    "owner": "agent",
+    "brief": "Resumable shards now verify the ordered recipes, schema and source PNG bytes before reuse.",
+    "refs": [
+      "scripts/hf_dataset/build_shards.py:134",
+      "docs/todo/done/data/verify-hf-copy-cleanup.md"
+    ],
+    "test": "python3 -m unittest discover -s scripts/hf_dataset -p test_build_shards.py"
   },
   {
     "path": "docs/todo/done/data/verify-hf-copy-cleanup.md",

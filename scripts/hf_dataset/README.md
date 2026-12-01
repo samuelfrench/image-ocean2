@@ -13,6 +13,7 @@ python scripts/hf_dataset/make_card.py --out dist --png-dir output --repo-id sam
 
 - `score.py` — LAION improved aesthetic predictor v2 (CLIP ViT-L/14) and `Falconsai/nsfw_image_detection`; resumable.
 - `build_shards.py` — lossless WebP (pixel-identical to the PNG) + full recipe columns, ~500-row Parquet shards with Hugging Face `Image` feature metadata, plus `metadata/metadata.parquet` without image bytes. Drops images with `nsfw_prob >= 0.5`, ids in `--exclude`, and PNGs without a sidecar; lists them in `build-report.json`.
+  Reuse requires a matching fingerprint for the ordered recipes, schema and source PNG bytes. Older shards without a fingerprint are rebuilt on the next run.
 - `make_card.py` — dataset card `README.md` with stats, sample grid, seed-sweep grid and charts in `dist/assets/`.
 
 Upload with `huggingface_hub.HfApi().upload_large_folder(repo_id, repo_type="dataset", folder_path="dist", allow_patterns=["data/*.parquet", "metadata/*.parquet", "assets/*", "README.md"])`.

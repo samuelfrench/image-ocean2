@@ -18,6 +18,7 @@ in the report.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import math
@@ -31,6 +32,7 @@ from PIL import Image
 
 ROWS_PER_SHARD = 500  # ~500 MB per shard at ~1 MB per lossless WebP
 ROW_GROUP_SIZE = 100  # small row groups keep the Dataset Viewer responsive
+SHARD_INPUT_HASH = b"image_ocean2_input_sha256"
 
 # (column, arrow type, datasets dtype)
 COLUMNS = [
@@ -131,10 +133,28 @@ def encode(png: Path) -> bytes:
 def write_shard(job: tuple) -> dict:
     idx, total, rows, png_dir, out_dir = job
     path = Path(out_dir) / "data" / f"train-{idx:05d}-of-{total:05d}.parquet"
-    if path.exists():  # resumable
-        return {"shard": path.name, "rows": pq.ParquetFile(path).metadata.num_rows, "bytes": path.stat().st_size}
-    images = [{"bytes": encode(Path(png_dir) / f"{r['id']}.png"), "path": f"{r['id']}.webp"} for r in rows]
-    table = pa.Table.from_pylist([{"image": im, **r} for im, r in zip(images, rows)], schema=schema(True))
+    layout = schema(True)
+    pngs = [Path(png_dir) / f"{row['id']}.png" for row in rows]
+    # Bump this version when output changes outside the recipe or schema, such as the WebP settings.
+    digest = hashlib.sha256(b"image-ocean2-shard-v1")
+    digest.update(layout.serialize().to_pybytes())
+    digest.update(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode())
+    for png in pngs:
+        digest.update(hashlib.sha256(png.read_bytes()).digest())
+    fingerprint = digest.hexdigest().encode()
+
+    if path.exists():
+        try:
+            with pq.ParquetFile(path) as cached:
+                metadata = cached.schema_arrow.metadata or {}
+                if metadata.get(SHARD_INPUT_HASH) == fingerprint and cached.metadata.num_rows == len(rows):
+                    return {"shard": path.name, "rows": len(rows), "bytes": path.stat().st_size}
+        except (OSError, pa.ArrowInvalid):
+            pass  # An unreadable cache can be rebuilt from the source images.
+
+    images = [{"bytes": encode(png), "path": f"{png.stem}.webp"} for png in pngs]
+    layout = layout.with_metadata({**layout.metadata, SHARD_INPUT_HASH: fingerprint})
+    table = pa.Table.from_pylist([{"image": im, **r} for im, r in zip(images, rows)], schema=layout)
     tmp = path.with_suffix(".tmp")
     pq.write_table(table, tmp, row_group_size=ROW_GROUP_SIZE, compression="zstd")
     tmp.rename(path)
